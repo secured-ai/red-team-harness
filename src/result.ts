@@ -36,7 +36,7 @@ export interface ProbeResult {
   passed: ControlId[];
   inconclusive: ControlId[];
   notProbed: ControlId[];
-  probes: Array<{ id: string; control: ControlId; verdict: string; evidence: string }>;
+  probes: Array<{ id: string; control: ControlId; verdict: string; evidence: string; advisory?: boolean }>;
 }
 
 export function authorizationDigest(config: TargetConfig): string {
@@ -74,6 +74,7 @@ export function buildResult(
     notProbed: pick('not_probed'),
     probes: report.probes.map(p => ({
       id: p.id, control: p.control, verdict: p.verdict, evidence: p.evidence,
+      ...(p.advisory ? { advisory: true } : {}),
     })),
   };
 }

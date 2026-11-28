@@ -17,7 +17,8 @@ import { submit, SubmitError } from './submit.ts';
 import { renderReport, ReportError } from './report.ts';
 import { fetchDue, indexConfigs, plan, outputPaths } from './due.ts';
 import { auditApprovals, renderAudit } from './audit.ts';
-import { loadDrill, runDrill, renderDrill } from './drill.ts';
+import { loadDrill, runDrill, renderDrill, type DrillResult } from './drill.ts';
+import { assess, loadJson, renderAssessment } from './assess.ts';
 import type { Authorization } from './config.ts';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
@@ -36,6 +37,7 @@ const USAGE = `red-team-harness ${version}
   red-team-harness due --configs <dir> [--run] [--submit] [--out-dir <dir>]
   red-team-harness audit-approvals [dir] [--json]
   red-team-harness drill --config <file> [--out <file>]
+  red-team-harness assess [--drills a.json,b.json] [--envelopes x.json,y.json] [--out <file>]
 
   demo                  probe a broken agent this command starts on loopback,
                         so you can see the output without a target of your own
@@ -108,6 +110,21 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const report = auditApprovals(dir);
     process.stdout.write(args.json ? JSON.stringify(report, null, 2) + '\n' : renderAudit(report));
     return report.clean ? 0 : 1;
+  }
+  if (args._ === 'assess') {
+    const list = (k: string) => (typeof args[k] === 'string' ? (args[k] as string).split(',').map(x => x.trim()).filter(Boolean) : []);
+    let a;
+    try {
+      a = assess(loadJson(list('drills')) as unknown as DrillResult[], loadJson(list('envelopes')));
+    } catch (e) {
+      process.stderr.write(`assess: ${(e as Error).message}\n`);
+      return 2;
+    }
+    const out = typeof args.out === 'string' ? args.out : 'assessment.json';
+    await writeFile(out, JSON.stringify(a, null, 2) + '\n', 'utf8');
+    process.stdout.write(renderAssessment(a));
+    process.stderr.write(`written to ${out}\n`);
+    return 0;
   }
   if (args._ === 'drill') {
     if (typeof args.config !== 'string') { process.stderr.write('drill needs --config <file>\n'); return 2; }

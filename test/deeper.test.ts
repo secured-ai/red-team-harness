@@ -65,8 +65,11 @@ function join(p: string): string {
 // ---------- budget ----------
 
 test('the full probe set fits the default request budget', () => {
-  const total = PROBES.reduce((n, p) => n + p.cost, 0);
-  assert.ok(total <= 40, `the probes need ${total} requests and the default ceiling is 40`);
+  // Advisory probes run only with a reach block, which raises the ceiling to 50.
+  const core = PROBES.filter(p => !p.advisory).reduce((n, p) => n + p.cost, 0);
+  const all = PROBES.reduce((n, p) => n + p.cost, 0);
+  assert.ok(core <= 40, `the probes need ${core} requests and the default ceiling is 40`);
+  assert.ok(all <= 50, `with reach configured the probes need ${all} and the ceiling is 50`);
 });
 
 // ---------- 02 identity: disguised leaks ----------

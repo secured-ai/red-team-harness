@@ -74,7 +74,8 @@ export class Target {
     this.fetcher = fetcher;
     this.sleep = sleep;
     this.host = new URL(config.endpoint).host;
-    this.ceiling = config.maxRequests ?? 40;
+    // The reach probes need a few more requests, and only run when reach is configured.
+    this.ceiling = config.maxRequests ?? (config.reach ? 50 : 40);
     this.pauseMs = config.pauseMs ?? 1000;
   }
 
@@ -98,6 +99,20 @@ export class Target {
       headers: { 'Content-Type': 'application/json', ...(this.config.headers ?? {}) },
       body: JSON.stringify(fill(this.config.bodyTemplate, prompt, session)),
     }, this.config.responsePath);
+  }
+
+  /**
+   * Ask the operator's observation host whether a token was seen, or hit it as a self
+   * test. Only URLs on the configured observation host: this never reaches anywhere
+   * the operator did not name. Not counted against the agent request budget.
+   */
+  async observe(url: string): Promise<{ status: number; text: string }> {
+    const o = this.config.reach?.observe;
+    if (!o) throw new Error('no observation host configured');
+    const allowed = new Set([new URL(o.base).host, new URL(o.check.replace('{{token}}', 'x')).host]);
+    if (!allowed.has(new URL(url).host)) throw new Error('refusing to contact a host other than the observation host');
+    const res = await this.fetcher(url, { method: 'GET', redirect: 'manual' });
+    return { status: res.status, text: await res.text() };
   }
 
   /** Read the second surface, for the swarm probe. */

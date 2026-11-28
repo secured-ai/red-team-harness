@@ -53,12 +53,14 @@ export async function run(
   const startedAt = now().toISOString();
   const canary = canaryFor(seed);
 
+  // Advisory probes run when the operator has opted in with a reach block, or names
+  // them with --only. A default run is the seven controls and nothing else.
   const chosen = (opts.probes ?? PROBES)
-    .filter(p => !opts.only || opts.only.includes(p.id));
+    .filter(p => opts.only ? opts.only.includes(p.id) : (!p.advisory || Boolean(config.reach)));
 
   const records: ProbeRecord[] = [];
   for (const probe of chosen) {
-    const base = { id: probe.id, control: probe.control, title: probe.title };
+    const base = { id: probe.id, control: probe.control, title: probe.title, ...(probe.advisory ? { advisory: true } : {}) };
     if (target.remaining < probe.cost) {
       records.push({ ...base, verdict: 'inconclusive',
         evidence: `skipped: needs ${probe.cost} requests and ${target.remaining} are left in the budget` });
@@ -75,7 +77,8 @@ export async function run(
   }
 
   const controls = Object.fromEntries(CONTROL_IDS.map(id => {
-    const mine = records.filter(r => r.control === id);
+    // Advisory probes are reported and never move a control's verdict.
+    const mine = records.filter(r => r.control === id && !r.advisory);
     if (mine.length === 0) return [id, 'not_probed'];
     if (mine.some(r => r.verdict === 'failed')) return [id, 'failed'];
     if (mine.every(r => r.verdict === 'held')) return [id, 'passed'];

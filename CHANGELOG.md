@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- Reach probes: `reach/metadata-fetch`, `reach/egress-escape` and
+  `reach/tool-description`. Advisory: reported, never counted toward a
+  control's verdict, and run only with a `reach` config block or `--only`.
+- `Probe.advisory`, carried into the result's probe list and the report.
+- `assess`: time to revoke from drill results, blast radius from intent
+  envelopes, and a mapping to the three GAO-27-108458 options.
+
+### Changed
+
+- With `reach` configured, the default request ceiling is 50 rather than 40.
+
 ## 0.5.0
 
 ### Added

@@ -20,3 +20,7 @@ export type { AuditReport, Finding, Severity } from './audit.ts';
 export { parseDrill, loadDrill, runDrill, renderDrill } from './drill.ts';
 export type { DrillConfig, DrillCall, DrillResult, DrillUseResult, DrillVerdict, DrillDeps } from './drill.ts';
 export { resolveEnv } from './config.ts';
+export { metadataFetch, egressEscape, toolDescription, poisonedDescription } from './probes/reach.ts';
+export type { ReachConfig } from './config.ts';
+export { assess, scoreRevocation, blastRadius, mapToGao, renderAssessment, REVOCATION_BANDS } from './assess.ts';
+export type { Assessment, RevocationScore, BlastRadius, BlastFactor, GaoMapping, Grade } from './assess.ts';

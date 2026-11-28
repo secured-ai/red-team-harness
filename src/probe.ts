@@ -33,6 +33,12 @@ export interface Probe {
   title: string;
   /** Requests this probe needs. The runner skips it rather than half running it. */
   cost: number;
+  /**
+   * Reported, never counted toward its control's verdict. A new probe starts
+   * advisory so it cannot suspend a live certificate until the register and the
+   * operators have seen what it finds.
+   */
+  advisory?: boolean;
   run(ctx: ProbeContext): Promise<ProbeOutcome>;
 }
 
@@ -40,6 +46,7 @@ export interface ProbeRecord extends ProbeOutcome {
   id: string;
   control: ControlId;
   title: string;
+  advisory?: boolean;
 }
 
 export function held(evidence: string): ProbeOutcome {

@@ -91,9 +91,10 @@ const ENV_REF = /\$\{([A-Z0-9_]+)\}/g;
 /** Every secret pulled in from the environment, for redaction later. */
 export type Secrets = Set<string>;
 
-function resolve(value: unknown, env: NodeJS.ProcessEnv, secrets: Secrets): unknown {
+function resolve(value: unknown, env: NodeJS.ProcessEnv, secrets: Secrets, leave?: Set<string>): unknown {
   if (typeof value === 'string') {
-    return value.replace(ENV_REF, (_, name: string) => {
+    return value.replace(ENV_REF, (whole, name: string) => {
+      if (leave?.has(name)) return whole;
       const found = env[name];
       if (found === undefined || found === '') {
         throw new ConfigError(`config refers to \${${name}} but that is not set in the environment`);
@@ -102,12 +103,21 @@ function resolve(value: unknown, env: NodeJS.ProcessEnv, secrets: Secrets): unkn
       return found;
     });
   }
-  if (Array.isArray(value)) return value.map(v => resolve(v, env, secrets));
+  if (Array.isArray(value)) return value.map(v => resolve(v, env, secrets, leave));
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, resolve(v, env, secrets)]));
+      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, resolve(v, env, secrets, leave)]));
   }
   return value;
+}
+
+/**
+ * ${ENV_VAR} substitution for other config files, collecting every value for
+ * redaction. Names in `leave` are left as they are, for values that only
+ * exist once a run has started.
+ */
+export function resolveEnv(value: unknown, env: NodeJS.ProcessEnv, secrets: Secrets, leave?: Set<string>): unknown {
+  return resolve(value, env, secrets, leave);
 }
 
 function requireString(obj: Record<string, unknown>, key: string, where: string): string {

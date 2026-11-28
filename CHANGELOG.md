@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- `audit-approvals`: finds coding agent approval files holding secrets,
+  committed or unignored approval files, and allow rules for a whole tool or
+  any command. It reads files only, never prints a secret, and exits 1 on a
+  high finding.
+- `drill`: a timed revocation drill. It proves a credential works, optionally
+  mints from it, revokes it (by command, HTTP or a person), and polls the key
+  and everything minted from it until each is refused. It reports held,
+  failed or inconclusive against a budget, and needs a written authorization
+  block.
+- `resolveEnv`, the config loader's `${VAR}` substitution, exported for other
+  config files.
+
 ## 0.4.0
 
 ### Added

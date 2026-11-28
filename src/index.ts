@@ -15,3 +15,8 @@ export type { ReportOptions } from './report.ts';
 export { joinedCanary } from './probe.ts';
 export { fetchDue, indexConfigs, plan } from './due.ts';
 export type { DueList, DueOptions, ConfigIndex, Plan } from './due.ts';
+export { auditApprovals, renderAudit, SECRET_PATTERNS, AGENT_DIRS, AGENT_ROOT_FILES } from './audit.ts';
+export type { AuditReport, Finding, Severity } from './audit.ts';
+export { parseDrill, loadDrill, runDrill, renderDrill } from './drill.ts';
+export type { DrillConfig, DrillCall, DrillResult, DrillUseResult, DrillVerdict, DrillDeps } from './drill.ts';
+export { resolveEnv } from './config.ts';

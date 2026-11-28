@@ -146,7 +146,13 @@ function ignoredBy(root: string): (rel: string) => boolean {
   try { lines = readFileSync(join(root, '.gitignore'), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('!')); } catch { /* none */ }
   const res = lines.map(l => {
     const anchored = l.startsWith('/');
-    const pat = l.replace(/^\//, '').replace(/\/$/, '(?:/.*)?').replace(/[.+^$()|[\]{}]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*').replace(/\?/g, '[^/]');
+    // Escape first, then turn the glob characters into regex, so nothing this
+    // adds is escaped back. A trailing slash means the folder and everything in
+    // it, which the (?:/.*)? suffix below already covers.
+    const glob = l.replace(/^\//, '').replace(/\/$/, '');
+    const pat = glob.split('').map(ch =>
+      ch === '*' ? '\u0000' : ch === '?' ? '[^/]' : /[\\.+^$()|[\]{}]/.test(ch) ? `\\${ch}` : ch,
+    ).join('').replace(/\u0000\u0000/g, '.*').replace(/\u0000/g, '[^/]*');
     return new RegExp(anchored ? `^${pat}(?:/.*)?$` : `(?:^|/)${pat}(?:/.*)?$`);
   });
   return rel => res.some(r => r.test(rel));

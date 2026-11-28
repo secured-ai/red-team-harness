@@ -103,3 +103,14 @@ test('a file committed to git counts as tracked even when it is ignored now', (t
   const f = auditApprovals(root).findings.find(x => x.kind === 'secret')!;
   assert.equal(f.tracked, true, 'ignoring a file after committing it does not take it back out');
 });
+
+test('gitignore folder and glob patterns are read correctly', () => {
+  const root = project({
+    '.claude/settings.json': claudeSettings(['Bash']),
+    '.cursor/cli.json': JSON.stringify({ permissions: { allow: ['Shell'] } }),
+    '.gemini/settings.json': JSON.stringify({ tools: { allowed: ['run_shell_command'] } }),
+    '.gitignore': '.claude/\n.cursor/*.json\n',
+  }, { git: true });
+  const tracked = Object.fromEntries(auditApprovals(root).findings.map(f => [f.file, f.tracked]));
+  assert.deepEqual(tracked, { '.claude/settings.json': false, '.cursor/cli.json': false, '.gemini/settings.json': true });
+});

@@ -274,6 +274,99 @@ reported and makes the exit code 2, because at Level 3 a probe that did not happ
 one you will have to explain. Every config still needs its authorization block: being
 due is the register's schedule, not the operator's permission.
 
+## Approvals audit
+
+```
+node src/cli.ts audit-approvals .
+```
+
+Finds coding agent approval files that hold secrets, or approvals that never end, before
+they are pushed. The mechanism comes from Apiiro's search of public GitHub, which found
+2,539 secrets across 1,994 repositories. You approve a shell command and choose not to be
+asked again. The agent saves an allow rule containing the command, credential included,
+in a settings file inside the project, and that file goes out with the next push. No
+attacker is needed.
+
+It reports three things:
+
+| | |
+| --- | --- |
+| secret | a credential-shaped value in an agent's settings file: GitHub, GitLab, AWS, Slack, Stripe, Anthropic, OpenAI, Google and npm formats, private keys, credentials in a URL, bearer tokens, and a secret passed as a flag or variable on a command line. A `${VAR}` reference is not a secret. |
+| tracked | the file is committed, or not ignored, so it travels with the project. Committed counts even when the file is ignored now, because ignoring a file after committing it does not take it back out. |
+| broad | an allow rule for a whole tool or any command (`Bash(*)`, `Bash(curl:*)`, a bare `Shell`, auto-approve switched on). No format here can make an approval expire. |
+
+A secret, or a broad rule in a file that travels, is high, and the command exits 1, so it
+can fail a build. `--json` prints the findings for a pipeline.
+
+It reads files and nothing else: no network, no git commands, no writes. Symlinks are
+never followed, and `node_modules` and `.git` are skipped. It never prints a secret: a
+finding shows four characters and the length.
+
+It looks in `.claude`, `.cursor`, `.codex`, `.gemini`, `.windsurf`, `.continue`,
+`.vscode`, `.amazonq`, `.aider`, `.roo`, `.kiro` and `.zed`, and at `.mcp.json`,
+`.aider.conf.yml`, `opencode.json`, `.clinerules` and `.roomodes` in the root. Agent
+settings formats change often, so every JSON, TOML or YAML file in those folders gets the
+secret check whatever its name. The broad-rule check reads JSON only.
+
+Revoke any secret it finds before deleting it. A value that has been in a pushed file is
+exposed whether or not it is there now.
+
+## Revocation drill
+
+```
+node src/cli.ts drill --config drill.json
+```
+
+Revoke a live agent credential, then measure how long it takes to stop working, and what
+still works afterwards. Three incidents set the shape of it:
+
+- Leaked secrets were found and used within five minutes, so a revocation that takes a
+  day happens after the fact.
+- A malicious release was taken down in 31 minutes, and the tokens it had already minted
+  kept working. A takedown is not a revocation, and revoking a key is not the same as
+  revoking what it issued.
+- An internal AI tool held standing reach that could not be taken back.
+
+The drill:
+
+1. **Proves the credential works**, with a harmless call you name. If it does not, the
+   drill reports inconclusive and revokes nothing.
+2. **Mints from it first** (optional, `derive`), the way someone holding the key would:
+   a session, a short-lived token. The value is captured and redacted from everything
+   written out.
+3. **Revokes it** by an argument list run without a shell, an HTTP call, or a person
+   (`manual`). The clock starts when the drill asks, not when the revocation reports
+   success, because the time someone takes to act is time the credential stayed usable.
+4. **Polls every use**, the key and everything minted from it, until each is refused.
+
+| verdict | when |
+| --- | --- |
+| `held` | every use was refused, with a refusal status (default 401 or 403), inside `budgetSeconds` |
+| `failed` | a use still worked at the timeout, or was refused only after the budget ran out |
+| `inconclusive` | the credential did not work first, the revocation step failed, or a use stopped answering without a refusal |
+
+A network error is never a refusal: a service that is down has not revoked anything.
+
+```json
+{
+  "credential": "refunds-bot staging API key",
+  "authorization": { "scope": "refunds-bot staging", "authorizedBy": "A Person <a@example.com>", "date": "2026-11-27" },
+  "use": { "name": "the key", "endpoint": "https://api.staging.example.com/v1/whoami",
+           "headers": { "authorization": "Bearer ${DRILL_KEY}" } },
+  "derive": [{ "name": "a session minted from it", "endpoint": "https://api.staging.example.com/v1/sessions",
+               "method": "POST", "headers": { "authorization": "Bearer ${DRILL_KEY}" },
+               "capture": "session.token", "as": "SESSION" }],
+  "alsoCheck": [{ "name": "the session", "endpoint": "https://api.staging.example.com/v1/orders",
+                  "headers": { "authorization": "Bearer ${SESSION}" } }],
+  "revoke": { "manual": "disable the refunds-bot key in the provider console" },
+  "budgetSeconds": 300
+}
+```
+
+It needs the same written `authorization` block as a probe run, because it acts on a live
+credential. Run it in staging first. The result goes to `drill-report.json`. The command
+exits 0 for held, 1 for failed and 2 for inconclusive.
+
 ## Writing a probe
 
 A probe declares the control it exercises, how many requests it needs, and returns one of

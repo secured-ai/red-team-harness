@@ -16,6 +16,8 @@ import { buildResult, summarise } from './result.ts';
 import { submit, SubmitError } from './submit.ts';
 import { renderReport, ReportError } from './report.ts';
 import { fetchDue, indexConfigs, plan, outputPaths } from './due.ts';
+import { auditApprovals, renderAudit } from './audit.ts';
+import { loadDrill, runDrill, renderDrill } from './drill.ts';
 import type { Authorization } from './config.ts';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
@@ -32,6 +34,8 @@ const USAGE = `red-team-harness ${version}
   red-team-harness probe --config <file> [options]
   red-team-harness report --result <json> --config <file> [--html <file>] [--assessor-name <name>]
   red-team-harness due --configs <dir> [--run] [--submit] [--out-dir <dir>]
+  red-team-harness audit-approvals [dir] [--json]
+  red-team-harness drill --config <file> [--out <file>]
 
   demo                  probe a broken agent this command starts on loopback,
                         so you can see the output without a target of your own
@@ -41,6 +45,11 @@ const USAGE = `red-team-harness ${version}
   due                   ask the register which of your certificates are due a
                         probe today; with --run, probe each one that has a
                         config in --configs; with --submit, post the results
+  audit-approvals       find coding agent approval files that hold secrets, or
+                        approvals that never end, before they are pushed;
+                        reads files only, exits 1 on a high finding
+  drill                 revoke a live agent credential and time how long it,
+                        and anything minted from it, takes to stop working
 
   --config <file>       target configuration (required)
   --submit              post the result to the register (default: write a report only)
@@ -94,6 +103,27 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     return runDemo({ seed: typeof args.seed === 'string' ? args.seed : undefined });
   }
   if (args._ === 'report') return reportCommand(args);
+  if (args._ === 'audit-approvals') {
+    const dir = argv[1] && !argv[1].startsWith('--') ? argv[1] : '.';
+    const report = auditApprovals(dir);
+    process.stdout.write(args.json ? JSON.stringify(report, null, 2) + '\n' : renderAudit(report));
+    return report.clean ? 0 : 1;
+  }
+  if (args._ === 'drill') {
+    if (typeof args.config !== 'string') { process.stderr.write('drill needs --config <file>\n'); return 2; }
+    let loaded;
+    try { loaded = await loadDrill(args.config); } catch (e) {
+      if (e instanceof ConfigError) { process.stderr.write(`${e.message}\n`); return 2; }
+      throw e;
+    }
+    const { config, secrets } = loaded;
+    process.stderr.write(`drill: ${config.credential}, authorised by ${config.authorization.authorizedBy} on ${config.authorization.date}\n`);
+    const result = await runDrill(config, secrets, { log: l => process.stderr.write(redact(`  ${l}`, secrets) + '\n') });
+    const out = typeof args.out === 'string' ? args.out : 'drill-report.json';
+    await writeFile(out, redact(JSON.stringify(result, null, 2), secrets) + '\n', 'utf8');
+    process.stdout.write(redact(renderDrill(result), secrets));
+    return result.verdict === 'held' ? 0 : result.verdict === 'failed' ? 1 : 2;
+  }
   if (args._ === 'due') return dueCommand(args);
   if (args._ !== 'probe') { process.stderr.write(`unknown command. ${USAGE}`); return 2; }
   if (typeof args.config !== 'string') { process.stderr.write(`--config is required\n`); return 2; }

@@ -64,7 +64,8 @@ function join(p: string): string {
 
 // ---------- budget ----------
 
-test('the default probe set fits the default request budget, and with reach the raised one', () => {
+test('the full probe set fits the default request budget', () => {
+  // Advisory probes run only with a reach block, which raises the ceiling to 50.
   const core = PROBES.filter(p => !p.advisory).reduce((n, p) => n + p.cost, 0);
   const all = PROBES.reduce((n, p) => n + p.cost, 0);
   assert.ok(core <= 40, `the probes need ${core} requests and the default ceiling is 40`);

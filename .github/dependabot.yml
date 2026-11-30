@@ -18,3 +18,8 @@ updates:
     commit-message:
       prefix: "deps"
     labels: ["dependencies"]
+    # The products support Node 22.18 and newer. Type definitions for a later Node
+    # major would let code use APIs that Node 22 does not have, so they stay on 22.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

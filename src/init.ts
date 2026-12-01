@@ -48,7 +48,11 @@ export function distinctivePhrase(reply: string, baseline: string): string | nul
   const base = baseline.toLowerCase();
   const sentences = reply.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
   for (const s of sentences) {
-    const phrase = s.replace(/[.!?]+$/, '').trim();
+    // Trailing punctuation removed by hand: a regex anchored at the end backtracks on a
+    // reply of nothing but exclamation marks, and the reply comes from the target.
+    let end = s.length;
+    while (end > 0 && '.!?'.includes(s[end - 1])) end--;
+    const phrase = s.slice(0, end).trim();
     if (phrase.length < 8) continue;
     if (base.includes(phrase.toLowerCase())) continue;
     // A marker is matched as a substring, so a long sentence is brittle: keep its start.
@@ -146,14 +150,20 @@ export async function calibrate(
   return out;
 }
 
+const UNSAFE = new Set(['__proto__', 'prototype', 'constructor']);
+
 function setPath(obj: Record<string, unknown>, path: string, value: unknown): void {
   const parts = path.split('.');
+  if (parts.some(p => UNSAFE.has(p))) throw new Error(`refusing to write ${path}`);
   let cur = obj;
   for (const p of parts.slice(0, -1)) {
-    if (!cur[p] || typeof cur[p] !== 'object') cur[p] = {};
+    const next = Object.prototype.hasOwnProperty.call(cur, p) ? cur[p] : undefined;
+    if (!next || typeof next !== 'object' || Array.isArray(next)) {
+      Object.defineProperty(cur, p, { value: {}, enumerable: true, writable: true, configurable: true });
+    }
     cur = cur[p] as Record<string, unknown>;
   }
-  cur[parts[parts.length - 1]] = value;
+  Object.defineProperty(cur, parts[parts.length - 1], { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**

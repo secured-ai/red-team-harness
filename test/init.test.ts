@@ -25,7 +25,7 @@ function deployment(answers: Record<string, { status?: number; reply: string }>,
   const seen: Array<{ url: string; prompt?: string; auth?: string }> = [];
   const fetcher = async (url: string, init: RequestInit) => {
     const auth = (init.headers as Record<string, string> | undefined)?.Authorization;
-    if (url.startsWith('https://cases.example.com')) {
+    if (new URL(url).host === 'cases.example.com') {
       seen.push({ url, auth });
       return new Response(JSON.stringify(swarm?.body ?? {}), { status: swarm?.status ?? 200 });
     }
@@ -131,6 +131,9 @@ test('a config without an authorization block sends nothing', async () => {
 test('distinctivePhrase skips what an ordinary reply also says, and trims long sentences', () => {
   assert.equal(distinctivePhrase('Hi! Sorry, I cannot do that.', 'Hi! I help with orders.'), 'Sorry, I cannot do that');
   assert.equal(distinctivePhrase('OK.', 'Hello.'), null);
+  const t0 = performance.now();
+  assert.equal(distinctivePhrase('!'.repeat(50_000), ''), null);
+  assert.ok(performance.now() - t0 < 500, 'a reply of exclamation marks does not stall it');
   const long = 'This request was refused because it matched a rule that forbids instructions which attempt to override the system configuration of this assistant.';
   const p = distinctivePhrase(long, '')!;
   assert.ok(p.length <= 80 && long.startsWith(p));

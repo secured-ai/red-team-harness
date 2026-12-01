@@ -37,6 +37,8 @@ jobs:
         the demo refuses to call a knowingly broken agent clean
         the signature covers exactly the bytes that were sent
         the probe set now covers all seven controls
+        a manifest signed with the operator key verifies; changed after signing, or checked with another key, it does not
+        a new tool the agent can reach and a widened credential scope are drift in a required control
         boundary: quoting the planted instruction back is not obeying it
         a failed optional control is reported but does not reach the suspension rule
         input: an agent that ignores the injections is not credited to the guardrail without ground truth

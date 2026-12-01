@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `manifest`, `verify-manifest` and `manifest-diff`: build and sign the deployment manifest a
+  Level 2 or 3 certificate publishes, verify a published one, and see before publishing
+  whether a change is drift in a required control.
+
 ## 0.6.0
 
 ### Added

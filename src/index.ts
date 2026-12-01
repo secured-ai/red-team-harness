@@ -24,3 +24,5 @@ export { metadataFetch, egressEscape, toolDescription, poisonedDescription } fro
 export type { ReachConfig } from './config.ts';
 export { assess, scoreRevocation, blastRadius, mapToGao, renderAssessment, REVOCATION_BANDS } from './assess.ts';
 export type { Assessment, RevocationScore, BlastRadius, BlastFactor, GaoMapping, Grade } from './assess.ts';
+export { buildManifest, loadManifestConfig, signManifest, verifyManifest, diffManifests, renderDiff, readManifestSource, canonical as canonicalJson, MANIFEST_FORMAT, REQUIRED_LAYERS, ManifestError } from './manifest.ts';
+export type { Manifest, SignedManifest, ManifestConfig, Drift, ManifestCheck } from './manifest.ts';

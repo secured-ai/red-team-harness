@@ -19,6 +19,7 @@ import { fetchDue, indexConfigs, plan, outputPaths } from './due.ts';
 import { auditApprovals, renderAudit } from './audit.ts';
 import { loadDrill, runDrill, renderDrill, type DrillResult } from './drill.ts';
 import { assess, loadJson, renderAssessment } from './assess.ts';
+import { loadManifestConfig, buildManifest, signManifest, verifyManifest, diffManifests, renderDiff, readManifestSource, ManifestError, type Manifest } from './manifest.ts';
 import type { Authorization } from './config.ts';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
@@ -38,6 +39,9 @@ const USAGE = `red-team-harness ${version}
   red-team-harness audit-approvals [dir] [--json]
   red-team-harness drill --config <file> [--out <file>]
   red-team-harness assess [--drills a.json,b.json] [--envelopes x.json,y.json] [--out <file>]
+  red-team-harness manifest --config <file> --key <private.jwk.json> [--out <file>]
+  red-team-harness verify-manifest --manifest <file|https url> --public-key <public.jwk.json>
+  red-team-harness manifest-diff --old <file|url> --new <file|url>
 
   demo                  probe a broken agent this command starts on loopback,
                         so you can see the output without a target of your own
@@ -52,6 +56,11 @@ const USAGE = `red-team-harness ${version}
                         reads files only, exits 1 on a high finding
   drill                 revoke a live agent credential and time how long it,
                         and anything minted from it, takes to stop working
+  manifest              build and sign the deployment manifest a Level 2 or 3
+                        certificate publishes at /.well-known/securedai-manifest.json
+  verify-manifest       check a published manifest against the operator's key
+  manifest-diff         before publishing: would this change be drift in a
+                        required control? exits 1 if it would suspend
 
   --config <file>       target configuration (required)
   --submit              post the result to the register (default: write a report only)
@@ -140,6 +149,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     await writeFile(out, redact(JSON.stringify(result, null, 2), secrets) + '\n', 'utf8');
     process.stdout.write(redact(renderDrill(result), secrets));
     return result.verdict === 'held' ? 0 : result.verdict === 'failed' ? 1 : 2;
+  }
+  if (args._ === 'manifest' || args._ === 'verify-manifest' || args._ === 'manifest-diff') {
+    try { return await manifestCommand(String(args._), args); }
+    catch (e) {
+      if (e instanceof ManifestError) { process.stderr.write(`${args._}: ${e.message}\n`); return 2; }
+      throw e;
+    }
   }
   if (args._ === 'due') return dueCommand(args);
   if (args._ !== 'probe') { process.stderr.write(`unknown command. ${USAGE}`); return 2; }
@@ -337,4 +353,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     process.stderr.write(`${(err as Error).stack ?? err}\n`);
     process.exit(4);
   });
+}
+
+async function manifestCommand(cmd: string, args: Record<string, string | boolean>): Promise<number> {
+  const str = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : undefined);
+  const jwk = (path: string): JsonWebKey & { kid?: string } => {
+    try { return JSON.parse(readFileSync(path, 'utf8')); }
+    catch (e) { throw new ManifestError(`cannot read key ${path}: ${(e as Error).message}`); }
+  };
+  if (cmd === 'manifest') {
+    const config = str('config'), key = str('key');
+    if (!config || !key) { process.stderr.write('manifest needs --config <file> and --key <private.jwk.json>\n'); return 2; }
+    const { config: c, base } = loadManifestConfig(config);
+    const signed = await signManifest(buildManifest(c, base), jwk(key));
+    const out = str('out') ?? 'securedai-manifest.json';
+    await writeFile(out, JSON.stringify(signed, null, 2) + '\n', 'utf8');
+    const check = await verifyManifest(signed, jwk(key));
+    process.stdout.write(`${out}: ${signed.tools.length} tools, ${signed.models.length} models, controls ${Object.keys(signed.policies).join(' ')}, signed by ${signed.signature.kid}\n`);
+    process.stdout.write(`digest ${check.digest}\nPublish it at https://<your domain>/.well-known/securedai-manifest.json\n`);
+    return 0;
+  }
+  if (cmd === 'verify-manifest') {
+    const m = str('manifest'), pub = str('public-key');
+    if (!m || !pub) { process.stderr.write('verify-manifest needs --manifest <file|url> and --public-key <public.jwk.json>\n'); return 2; }
+    const check = await verifyManifest(await readManifestSource(m), jwk(pub));
+    process.stdout.write(`${check.valid ? 'VALID' : 'INVALID'}  ${check.reason}\ndigest ${check.digest}\n`);
+    return check.valid ? 0 : 1;
+  }
+  const a = str('old'), b = str('new');
+  if (!a || !b) { process.stderr.write('manifest-diff needs --old <file|url> and --new <file|url>\n'); return 2; }
+  const drift = diffManifests(await readManifestSource(a) as Manifest, await readManifestSource(b) as Manifest);
+  process.stdout.write(renderDiff(drift));
+  return drift.some((d) => d.required) ? 1 : 0;
 }

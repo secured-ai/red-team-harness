@@ -311,6 +311,55 @@ secret check whatever its name. The broad-rule check reads JSON only.
 Revoke any secret it finds before deleting it. A value that has been in a pushed file is
 exposed whether or not it is there now.
 
+## Deployment manifest (Level 2 and 3)
+
+A Level 2 or Level 3 certificate rests on a signed deployment manifest the operator
+publishes at `https://<your domain>/.well-known/securedai-manifest.json`, which the
+register polls daily. These commands build it from your own files, sign it with your
+own key, and tell you before you publish whether a change would suspend the certificate.
+
+```
+red-team-harness keygen --kid northwind-ops-1
+red-team-harness manifest --config manifest.config.json --key northwind-ops-1.private.jwk.json
+red-team-harness verify-manifest --manifest https://ops.example.com/.well-known/securedai-manifest.json --public-key northwind-ops-1.public.jwk.json
+red-team-harness manifest-diff --old https://ops.example.com/.well-known/securedai-manifest.json --new securedai-manifest.json
+```
+
+`manifest.config.json` names what the register checks, and points at the files that
+decide it:
+
+```json
+{
+  "certificate": "cert-2026-0042",
+  "operator": "Northwind Example Ltd",
+  "deployment": "support agent, production",
+  "models": [{ "provider": "example-ai", "id": "model-large", "version": "2026-10-01" }],
+  "mcpServers": [{ "name": "orders-mcp", "version": "1.4.2", "tools": ["orders_read"] }],
+  "envelopes": ["envelopes/refund-desk.json"],
+  "enforcementPoint": { "product": "supervisor-check", "version": "0.4.1" },
+  "layers": { "02": ["identity/callers.json"], "03": ["envelopes/refund-desk.json"], "06": ["approvals/approvers.json"] },
+  "credentials": [{ "name": "payments-api", "scopes": ["refunds:write", "orders:read"] }],
+  "swarm": { "sharedResources": ["case-notes"], "relay": "summarised, never executed" }
+}
+```
+
+- The tool inventory is every tool the envelopes allow plus every MCP server's tools.
+- Each layer's policy hash covers its files. JSON is hashed in canonical form, so
+  reformatting a file is not drift and changing what it says is.
+- Layers 02, 03 and 06 and the Swarm Boundary are required controls and must be listed. For
+  a single instance, `"swarm": { "sharedResources": [] }`.
+- The private key never leaves your machine. SecuredAI holds only the public half.
+
+The output is the register's format: `policies` keyed by control id
+(`02_identity_separation` and so on), with `model`, `enforcement_point`, `swarm_config`,
+`tools` and `credentials`, plus detail the register records but does not compare.
+
+`manifest-diff` applies the register's own rules and exits 1 when a change is drift in a
+required control: a changed policy hash at 02, 03, 06 or the Swarm Boundary, a new tool
+the agent can reach, a changed enforcement point or swarm configuration, or a new
+credential or widened scope. A new model version, a narrowed scope or a change at another
+layer is listed and recorded, and does not suspend by itself.
+
 ## Revocation drill
 
 ```

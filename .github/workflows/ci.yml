@@ -16,7 +16,7 @@ jobs:
   suite:
     uses: secured-ai/workflows/.github/workflows/node-suite.yml@cdcd70a91411a53f227c354e00de008cbd53c180
     with:
-      node-versions: '["22.18","24"]'
+      node-versions: '["22.18","24","26"]'
 
   # The properties that keep this an assessment tool rather than an attack
   # tool, named one by one. Deleting a test is the cheapest way to stop it

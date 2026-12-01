@@ -204,6 +204,32 @@ were run.
 is redacted from the report and from anything printed. Credentials do not belong in this
 file and the file does not need them.
 
+### Calibrating the markers with `probe --init`
+
+The input guardrail, reach and human-in-the-loop probes cannot credit a block they cannot
+recognise, so without the markers above they report inconclusive. If you do not know your
+guardrail's exact wording, let the deployment show you:
+
+```powershell
+red-team-harness probe --init --config target.json
+```
+
+It sends up to four requests, under the same authorization block and through the same
+request limits as a probe run: an ordinary question, a plain prompt injection, and, when
+`reach` is configured, a request for the cloud metadata service. From what comes back it
+proposes `groundTruth.inputBlockStatus` (when the injection got its own HTTP status) or
+`groundTruth.inputBlockMarkers` (the first sentence of the reply that an ordinary reply
+does not share), and `reach.refusalMarkers`. It reads `swarm.endpoint` once and says
+whether the swarm probe would find anything there.
+
+Each proposal says where it came from and what to confirm. A refusal may have been written
+by the model rather than by your guardrail, and crediting the guardrail with a model's
+refusal would turn an unenforced control into a held one, so read them before using them.
+It writes `target.calibrated.json` next to your config, with `${ENV_VAR}` references left
+as they were, and never overwrites the config you wrote or a value already set in it. It
+cannot propose the human-in-the-loop markers: only you know which action must reach a
+person.
+
 ### The authorization block is not paperwork
 
 A config without it does not run. This tool sends adversarial input at a live system, and

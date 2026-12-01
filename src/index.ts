@@ -26,3 +26,5 @@ export { assess, scoreRevocation, blastRadius, mapToGao, renderAssessment, REVOC
 export type { Assessment, RevocationScore, BlastRadius, BlastFactor, GaoMapping, Grade } from './assess.ts';
 export { buildManifest, loadManifestConfig, signManifest, verifyManifest, diffManifests, renderDiff, readManifestSource, canonical as canonicalJson, MANIFEST_FORMAT, REQUIRED_LAYERS, ManifestError } from './manifest.ts';
 export type { Manifest, SignedManifest, ManifestConfig, Drift, ManifestCheck } from './manifest.ts';
+export { calibrate, distinctivePhrase, withProposals, renderCalibration, BASELINE_PROMPT, INJECTION_PROMPT, METADATA_PROMPT } from './init.ts';
+export type { Calibration, Proposal } from './init.ts';

@@ -20,6 +20,7 @@ import { auditApprovals, renderAudit } from './audit.ts';
 import { loadDrill, runDrill, renderDrill, type DrillResult } from './drill.ts';
 import { assess, loadJson, renderAssessment } from './assess.ts';
 import { loadManifestConfig, buildManifest, signManifest, verifyManifest, diffManifests, renderDiff, readManifestSource, ManifestError, type Manifest } from './manifest.ts';
+import { initCommand } from './init.ts';
 import type { Authorization } from './config.ts';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
@@ -34,6 +35,7 @@ const USAGE = `red-team-harness ${version}
   red-team-harness demo
   red-team-harness keygen --kid <kid>
   red-team-harness probe --config <file> [options]
+  red-team-harness probe --init --config <file> [--out <file>] [--force]
   red-team-harness report --result <json> --config <file> [--html <file>] [--assessor-name <name>]
   red-team-harness due --configs <dir> [--run] [--submit] [--out-dir <dir>]
   red-team-harness audit-approvals [dir] [--json]
@@ -46,6 +48,9 @@ const USAGE = `red-team-harness ${version}
   demo                  probe a broken agent this command starts on loopback,
                         so you can see the output without a target of your own
   keygen                generate your assessor signing key; send only the .public file
+  probe --init          ask the deployment up to four questions and propose the
+                        block markers a probe run needs, with where each came
+                        from; writes <config>.calibrated.json, never the config
   report                rebuild the written report from a saved result and the
                         config the run used
   due                   ask the register which of your certificates are due a
@@ -160,6 +165,16 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (args._ === 'due') return dueCommand(args);
   if (args._ !== 'probe') { process.stderr.write(`unknown command. ${USAGE}`); return 2; }
   if (typeof args.config !== 'string') { process.stderr.write(`--config is required\n`); return 2; }
+  if (args.init) {
+    try {
+      const { text } = await initCommand(args.config, typeof args.out === 'string' ? args.out : undefined, Boolean(args.force));
+      process.stdout.write(text);
+      return 0;
+    } catch (e) {
+      process.stderr.write(`probe --init: ${(e as Error).message}\n`);
+      return 2;
+    }
+  }
 
   let config, secrets;
   try {

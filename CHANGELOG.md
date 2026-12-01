@@ -7,6 +7,11 @@
 - `manifest`, `verify-manifest` and `manifest-diff`: build and sign the deployment manifest a
   Level 2 or 3 certificate publishes, verify a published one, and see before publishing
   whether a change is drift in a required control.
+- `probe --init`: asks the deployment up to four questions under the config's
+  authorization and proposes `groundTruth.inputBlockStatus` or `inputBlockMarkers`,
+  `reach.refusalMarkers`, and whether the swarm surface can be read. Each proposal says
+  where it came from and what to confirm. Writes `<config>.calibrated.json`, keeps
+  `${ENV_VAR}` references, and never overwrites the config or a value already set.
 
 ## 0.6.0
 
